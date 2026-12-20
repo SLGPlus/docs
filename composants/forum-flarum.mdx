@@ -34,14 +34,14 @@ Le mot de passe n'est pas stocké par l'API : il est recalculé à chaque connex
 | --- | --- |
 | 1 | Administrateur : pas de limites ni de modération |
 | 5 à 8 | Classes (6e à 3e) |
-| 9 | Restriction : ajouté quand l'utilisateur atteint sa limite de messages |
+| 9 | Restriction : ajouté quand le compteur de messages de l'utilisateur atteint le plafond |
 | 11 | Banni : ajouté par `BanUser`, classe non enregistrée pour l'instant |
 
 ## Limites
 
 Deux compteurs par utilisateur, dans les tables `forum_limit_posts` et `forum_limit_discussions`. Les plafonds viennent de `forum.limits.posts` et `forum.limits.discussions` dans `config.yml`. Avec les valeurs actuelles du projet, un utilisateur peut publier 2 messages et ouvrir 1 discussion, en plus du message initial de sa discussion.
 
-Les comptes administrateurs Flarum (groupe 1) ne sont ni limités ni modérés. Le compteur de messages ne bloque pas le message suivant avant d'avoir atteint le plafond : la vérification se fait avant la publication, l'incrément après une réponse 200 ou 201 de Flarum.
+Les comptes administrateurs Flarum (groupe 1) ne sont ni limités ni modérés. La vérification se fait avant la publication : la requête est refusée si le compteur a atteint le plafond. L'incrément a lieu après une réponse 200 ou 201 de Flarum.
 
 Les compteurs sont remis à zéro chaque jour par [la tâche planifiée](/composants/cron).
 
