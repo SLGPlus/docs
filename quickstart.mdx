@@ -1,162 +1,85 @@
 ---
-title: "Démarrer le backend SLGPlus en local en 5 minutes"
-sidebarTitle: "Quickstart"
-description: "Installez et lancez le backend SLGPlus en local : Python 3.10, MariaDB, Go, PHP. Configurez l'API, faites votre premier appel curl."
-icon: "terminal"
+title: "Démarrer l'API SLGPlus en local"
+sidebarTitle: "Démarrage rapide"
+description: "Lancer l'API Flask et le serveur Go EcoleDirecte de SLGPlus en local : modules Python, fichier config.yml, commandes de démarrage et tests de réponse avec curl."
+icon: "play"
 ---
 
-Ce guide explique comment faire tourner le backend SLGPlus sur votre machine en quelques minutes. Vous installerez les dépendances, configurerez la base de données et effectuerez vos premières requêtes sur l'API locale.
-
-<Info>
-  Après avoir hosté localement la backend, il faut ajuster les hostnames ZROK, ou le site fonctionnera avec le serveur principal.
-</Info>
+Cette page explique comment lancer l'API Flask et le serveur Go de connexion ÉcoleDirecte sur votre machine. Le code se trouve dans le dépôt [SLGPlus-Backend](https://github.com/SLGPlus/SLGPlus-Backend), dossier `api_source/`.
 
 ## Prérequis
 
-Avant de commencer, assurez-vous d'avoir installé :
-
-- Python 3.10 ou supérieur (le code utilise `match`)
-- MariaDB
-- Go 1.22+
-- PHP et Composer (pour le forum Flarum)
-
-## Installation
+- Python 3, avec les modules importés par `app.py`
+- Go, pour `edlogin.go`
+- Une base MariaDB avec les tables décrites dans [Base de données](/reference/base-de-donnees)
+- Une instance Flarum joignable sur `http://localhost/flarum-forum/api` si vous testez le forum (adresse écrite en dur dans `app.py`)
 
 <Steps>
-  <Step title="Cloner le dépôt backend">
+  <Step title="Récupérer le code">
     ```bash
     git clone https://github.com/SLGPlus/SLGPlus-Backend.git
     cd SLGPlus-Backend
     ```
   </Step>
-  <Step title="Installer les dépendances Python">
+  <Step title="Installer les modules Python">
+    `app.py` importe Flask, Flask-RESTful, Flask-CORS, MariaDB, Requests, OpenPyXL, PyYAML, Pillow, pytz, Waitress et Werkzeug.
+
     ```bash
-    pip install flask flask-restful flask-cors mariadb pyyaml requests openpyxl pytz werkzeug waitress
+    pip install flask flask-restful flask-cors mariadb requests openpyxl pyyaml pillow pytz waitress werkzeug
     ```
   </Step>
-  <Step title="Configurer la base de données">
-    Créez une base de données MariaDB nommée `slgplus` et assurez-vous que les tables requises existent (voir [Base de données](/reference/base-de-donnees)).
-  </Step>
-  <Step title="Copier le fichier de configuration">
-    ```bash
-    cp api_config/config_template.yml api_source/config.yml
-    ```
+  <Step title="Créer le fichier de configuration">
+    `app.py` lit `config.yml` dans le dossier depuis lequel il est lancé. Copiez le modèle puis remplacez les valeurs `REDACTED`.
 
-    Renseignez ensuite les champs suivants dans `api_source/config.yml` :
-
-    ```yaml
-    database:
-      host: "localhost"
-      port: 3306
-      user: "slgplus"
-      password: "<motdepasse>"
-      database: "slgplus"
-      pool_size: 64
-    
-    apikeys:
-      flarum_master: "VOTRE_CLE_FLARUM"
-      gemini_keys:
-        - "VOTRE_CLE_GEMINI"
-    ```
-
-    <Warning>
-      Le dépôt contient des secrets codés en dur dans l'historique Git. Remplacez-les par des valeurs propres et placez `config.yml` dans votre `.gitignore`. Le modèle de configuration est incomplet : les clés `security.crontoken` et `forum.limits` sont lues par l'application mais absentes du template.
-    </Warning>
-  </Step>
-  <Step title="Lancer l'API principale">
     ```bash
     cd api_source
+    cp ../api_config/config_template.yml config.yml
+    ```
+
+    Le modèle ne contient pas les clés `forum.limits` et `security.crontoken`, que le code lit pourtant au démarrage. Ajoutez-les en suivant la page [Configuration](/reference/configuration).
+  </Step>
+  <Step title="Lancer l'API">
+    ```bash
     python app.py
     ```
 
-    L'API démarre avec Waitress sur `0.0.0.0:5000`.
+    Waitress écoute sur l'hôte et le port définis dans `server.host` et `server.port` (5000 dans le modèle).
   </Step>
-  <Step title="Lancer le microservice ÉcoleDirecte">
-    Dans un autre terminal :
+  <Step title="Lancer le serveur Go (optionnel)">
+    Il n'est utile que pour tester la connexion ÉcoleDirecte du forum.
 
     ```bash
-    cd api_source
     go run edlogin.go
     ```
 
-    Le service écoute sur `localhost:8080`.
+    Il écoute sur `localhost:8080`.
   </Step>
 </Steps>
 
-## Vérifier l'installation
+## Vérifier que tout répond
 
-### Premier appel : ping de l'API
-
-<CodeGroup>
-
-```bash cURL
-  curl http://localhost:5000/
+```bash
+curl http://localhost:5000/
 ```
 
-```python Python
-import requests
-response = requests.get("http://localhost:5000/")
-print(response.json())
-```
-
-```javascript JavaScript
-fetch("http://localhost:5000/")
-  .then(r => r.json())
-  .then(console.log);
-```
-
-</CodeGroup>
-
-Réponse attendue :
+Réponse attendue, avec la version lue dans `server.version` :
 
 ```json
 {
   "message": "pong",
   "version": "v2.0.2-SQL",
-  "status": {
-    "maintenance": false
-  }
+  "status": { "maintenance": false }
 }
 ```
 
-### Tester la connexion élèves
-
-Avec un PIN valide enregistré dans la base :
-
-<CodeGroup>
-
-```bash cURL
-curl -X POST http://localhost:5000/checkeleves \
-  -H "Content-Type: application/json" \
-  -d '{"pin": "1234", "IP": "127.0.0.1"}'
+```bash
+curl http://localhost:8080/health
 ```
-
-```python Python
-import requests
-response = requests.post(
-    "http://localhost:5000/checkeleves",
-    json={"pin": "1234", "IP": "127.0.0.1"}
-)
-print(response.json())
-```
-
-```javascript JavaScript
-fetch("http://localhost:5000/checkeleves", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ pin: "1234", IP: "127.0.0.1" })
-})
-.then(r => r.json())
-.then(console.log);
-```
-
-</CodeGroup>
-
-Réponse en cas de succès :
 
 ```json
-{
-  "message": "success",
-  "token": "a1b2c3d4e5f6..."
-}
+{ "status": "ok" }
 ```
+
+<Note>
+  Le frontend a l'adresse de l'API écrite en dur (`https://api-slgplus.shares.zrok.io/`). Pour tester contre votre API locale, il faut modifier cette adresse dans `public/scripts/common/api.js` et `public/scripts/common/navbar.js`. Voir [Frontend](/composants/frontend).
+</Note>
