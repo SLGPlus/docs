@@ -1,89 +1,60 @@
 ---
-title: "Forum Flarum : communauté des élèves avec modération IA"
-description: "SLGPlus intègre Flarum 1.8 comme backend du forum communautaire. Les comptes sont créés automatiquement, les messages sont modérés par IA (Gemini et Cerebras) et des limites quotidiennes protègent contre le spam."
+title: "Forum Flarum : comptes, groupes et limites via l'API"
 sidebarTitle: "Forum Flarum"
+description: "Passerelle SLGPlus vers Flarum : création automatique des comptes par classe, groupes Flarum, limites de messages et discussions, et lien avec la modération IA."
 icon: "comments"
 ---
 
-Le forum est géré par une installation [Flarum](https://flarum.org/) 1.8 située dans `api_source/flarum/`. L'API Python sert de passerelle : elle crée les comptes, modère les contenus via IA et applique des limites quotidiennes.
+Le forum des élèves tourne sur Flarum. L'API Flask sert de passerelle : elle crée les comptes, applique des limites de messages, passe les textes par la modération IA, puis publie par l'API REST de Flarum.
 
-Le dossier `extend/` contient deux extensions locales :
+<Note>
+  L'installation Flarum (extensions, middleware CORS, thème) n'est pas dans le dépôt SLGPlus-Backend. Cette page ne décrit que la partie gérée par `app.py`.
+</Note>
 
-- `CorsMiddleware.php` : CORS pour les origines autorisées
-- `BadWordsListener.php` : modération locale + modération IA
+## Accès à Flarum depuis l'API
 
-<Danger>
-  La modération cerebras à étée abandonnée pour gemini. Le script est donc un résidu de l'ancienne modération et doit être supprimé.
-</Danger>
+L'API appelle Flarum en local, à l'adresse `http://localhost/flarum-forum/api`, écrite en dur dans `app.py`. Les actions d'administration utilisent la clé `apikeys.flarum_master` avec l'identifiant utilisateur 1.
 
-## Passerelle API Python
+## Création automatique des comptes
 
-### Création automatique de compte
+`POST /forum/login/flarum` tente d'abord de connecter l'utilisateur `Prénom_Nom` (espaces retirés). Si la connexion échoue, il crée le compte avec l'adresse e-mail fournie, déjà confirmée, puis l'ajoute au groupe de sa classe d'après le premier caractère du champ `classe`.
 
-Lors de la première connexion, `POST /forum/login/flarum` crée l'utilisateur `Prénom_Nom` dans Flarum et l'ajoute au groupe correspondant à sa classe :
-
-| Classe | ID Groupe |
+| Niveau | Groupe Flarum |
 | --- | --- |
 | 6e | 5 |
 | 5e | 6 |
 | 4e | 7 |
 | 3e | 8 |
 
-Le mot de passe est dérivé de façon déterministe : 
+Le mot de passe n'est pas stocké par l'API : il est recalculé à chaque connexion avec `_derive_flarum_password`. C'est un hash SHA-256, tronqué à 32 caractères, de l'e-mail, du prénom, du sexe et de la classe en minuscules, auxquels s'ajoute un sel interne.
 
-```python title="Dérivation du mot de passe Flarum"
-def _derive_flarum_password(email, prenom, sexe, classe):
-    raw = f"{email.lower()}|{prenom.lower()}|{sexe.lower()}|{classe.lower()}|SLGPlus_salt_2026"
-    return hashlib.sha256(raw.encode()).hexdigest()[:32]
-```
+## Groupes Flarum utilisés
 
-### Limites quotidiennes
+| Groupe | Usage |
+| --- | --- |
+| 1 | Administrateur : pas de limites ni de modération |
+| 5 à 8 | Classes (6e à 3e) |
+| 9 | Restriction : ajouté quand l'utilisateur atteint sa limite de messages |
+| 11 | Banni : ajouté par `BanUser`, classe non enregistrée pour l'instant |
 
-Deux compteurs par utilisateur sont suivis dans MariaDB :
+## Limites
 
-| Table | Limite | Rôle |
-| --- | --- | --- |
-| `forum_limit_posts` | `MAX_FORUM_POSTS` (2 par défaut) | Messages par jour |
-| `forum_limit_discussions` | `MAX_FORUM_DISCUSSIONS` (1 par défaut) | Discussions par jour |
+Deux compteurs par utilisateur, dans les tables `forum_limit_posts` et `forum_limit_discussions`. Les plafonds viennent de `forum.limits.posts` et `forum.limits.discussions` dans `config.yml`. Avec les valeurs actuelles du projet, un utilisateur peut publier 2 messages et ouvrir 1 discussion, en plus du message initial de sa discussion.
 
-L'administrateur Flarum (id 1) n'est pas limité. Quand un utilisateur atteint sa limite de messages, il est automatiquement ajouté au groupe 9 (restriction).
+Les comptes administrateurs Flarum (groupe 1) ne sont ni limités ni modérés. Le compteur de messages ne bloque pas le message suivant avant d'avoir atteint le plafond : la vérification se fait avant la publication, l'incrément après une réponse 200 ou 201 de Flarum.
 
-## Modération IA
+Les compteurs sont remis à zéro chaque jour par [la tâche planifiée](/composants/cron).
 
-SLGPlus utilise une modération via l'API Python (`_moderate_and_correct`) avec Gemini.
+## Modération
 
-### Modération API Python (Gemini)
+Titre et contenu passent par `_moderate_and_correct` avant publication. Voir [Modération IA](/guides/moderation-ia).
 
-La fonction `_moderate_and_correct` dans `app.py` modère les messages du forum via l'API Gemini (rotation entre plusieurs clés). Elle peut :
+## Routes
 
-- **Bloquer** le message (insultes, harcèlement, contenu choquant, spam, informations personnelles, abréviations excessives, acrostiches)
-- **Corriger** le message (orthographe, ton naturel conservé)
+| Route | Rôle |
+| --- | --- |
+| `POST /forum/login/flarum` | Connexion ou création de compte |
+| `POST /forum/post` | Nouveau message dans une discussion |
+| `POST /forum/discussion` | Nouvelle discussion |
 
-Les raisons de blocage sont formulées comme des avertissements directs adressés à l'élève, par exemple :
-
-> "Ton message contient des insultes ! Des avertissements répétés entraîneront des sanctions !"
-
-En cas d'erreur du service Gemini, le message passe tel quel (fail-open) pour éviter de bloquer le forum.
-
-## Middleware CORS
-
-L'extension `CorsMiddleware` autorise trois origines pour les requêtes vers l'API Flarum :
-
-```php title="CorsMiddleware.php"
-protected array $allowedOrigins = [
-    'https://forum-slgplus.great-site.net',
-    'https://slgplus.shares.zrok.io',
-    'https://api-slgplus.shares.zrok.io',
-];
-```
-
-Le middleware intercepte les requêtes `OPTIONS` avant qu'elles n'atteignent le routeur Flarum.
-
-## Reset quotidien
-
-La route `POST /cron/cleancounter` remet à zéro les compteurs :
-
-1. Retire le groupe 9 de tous les utilisateurs présents dans les tables de limites
-2. Vide `forum_limit_posts` et `forum_limit_discussions`
-
-Cette tâche est lancée quotidiennement par le script `cron.py` (voir la page sur le composant Cron).
+Détail dans [Forum](/reference/forum).
