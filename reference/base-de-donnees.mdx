@@ -1,229 +1,159 @@
 ---
-title: "Base de données SLGPlus"
+title: "Base de données SLGPlus : tables et colonnes MariaDB"
 sidebarTitle: "Base de données"
-description: "Schéma des tables MariaDB utilisées par l'API, le forum et le dashboard, avec colonnes, types et relations entre les entités."
+description: "Tables MariaDB utilisées par l'API SLGPlus : comptes, sessions, actualités, objets perdus, idées, compteurs et bannissements du forum, avec colonnes et relations."
 icon: "database"
 ---
 
-L'API SLGPlus s'appuie sur MariaDB pour stocker les sessions, les articles, les objets perdus, les idées et les limites du forum. Le dashboard lit ces mêmes tables pour ses analytics et gère ses propres données dans une SQLite embarquée.
+L'API SLGPlus stocke ses données dans MariaDB. Cette page liste les tables et les colonnes que `app.py` lit ou écrit. Le dépôt ne contient pas de script SQL de création : les tables sont à créer à la main, avec les colonnes décrites ici.
 
-<Warning>
-  Le dépôt ne contient pas encore de script SQL de création du schéma. Les tables doivent être créées manuellement ou via un ORM.
-</Warning>
+<Note>
+  Les types SQL exacts ne sont pas définis dans le dépôt. Les colonnes `userid` (texte) et `value` (entier) des compteurs du forum sont les seules dont le type est connu. Les autres types se déduisent de l'usage dans `app.py`.
+</Note>
 
----
-
-## Tables MariaDB (API principale)
+## Tables
 
 ### users_accounts
 
-Comptes de connexion par rôle (élèves, admin, BVS, profs).
+Un compte par rôle, avec son PIN.
 
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `id` | INTEGER (PK) | Identifiant interne |
-| `username` | VARCHAR | Nom d'affichage |
-| `role` | VARCHAR | Rôle : `eleves`, `admin`, `bvs`, `profs` |
-| `pin_hash` | VARCHAR | Hash Werkzeug du PIN |
+| Colonne | Usage |
+| --- | --- |
+| `id` | Identifiant du compte |
+| `username` | Nom du compte, renvoyé par `_session_valid` |
+| `role` | `eleves`, `bvs`, `admin` ou `profs` |
+| `pin_hash` | Hash Werkzeug du PIN |
 
 ### sessions
 
-Sessions actives avec IP et date de dernière activité.
+Sessions ouvertes.
 
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `token` | VARCHAR (PK) | Token UUID hexadécimal |
-| `user_id` | INTEGER | Référence `users_accounts.id` |
-| `ip_address` | VARCHAR | Adresse IP du client |
-| `created_at` | INTEGER | Timestamp de création |
-| `last_active` | INTEGER | Timestamp de dernière activité |
+| Colonne | Usage |
+| --- | --- |
+| `token` | UUID hexadécimal de la session |
+| `user_id` | Référence `users_accounts.id` |
+| `ip_address` | IP enregistrée à la connexion |
+| `created_at` | Timestamp Unix de création |
+| `last_active` | Timestamp Unix de dernière activité |
 
 ### connected_users
 
-Historique des connexions et déconnexions.
+Historique des connexions.
 
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `session_token` | VARCHAR | Token de session |
-| `user_id` | INTEGER | Référence `users_accounts.id` |
-| `ip_address` | VARCHAR | Adresse IP |
-| `connected_at` | INTEGER | Timestamp de connexion |
-| `disconnected_at` | INTEGER | Timestamp de déconnexion (NULL si actif) |
+| Colonne | Usage |
+| --- | --- |
+| `session_token` | Token de la session |
+| `user_id` | Référence `users_accounts.id` |
+| `ip_address` | IP enregistrée à la connexion |
+| `connected_at` | Timestamp Unix de connexion |
+| `disconnected_at` | Timestamp Unix de déconnexion, renseigné par `/logout` |
 
 ### news_articles
 
-Articles publiés ou en attente de modération.
+Articles du site, approuvés ou en attente.
 
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `id` | INTEGER (PK) | Identifiant interne auto-incrémenté |
-| `article_uid` | VARCHAR (unique) | ID public généré aléatoirement (6 caractères) |
-| `author` | VARCHAR | Auteur de l'article |
-| `title` | VARCHAR | Titre |
-| `content` | TEXT | Contenu |
-| `image_url` | VARCHAR | URL de l'image |
-| `approved` | BOOLEAN | `1` approuvé, `0` en attente |
-| `created_at` | INTEGER | Timestamp de création |
+| Colonne | Usage |
+| --- | --- |
+| `id` | Identifiant interne, utilisé pour trier |
+| `article_uid` | Identifiant public de 6 caractères |
+| `author` | Auteur affiché |
+| `title` | Titre |
+| `content` | Contenu |
+| `image_url` | URL de l'image ou data URI WebP |
+| `approved` | `1` approuvé, `0` en attente |
+| `created_at` | Timestamp Unix de création |
 
 ### lost_and_found
 
-Objets perdus saisis par la vie scolaire.
+Objets perdus et trouvés.
 
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `id` | INTEGER (PK) | Identifiant interne |
-| `type` | VARCHAR | Type d'objet |
-| `size` | VARCHAR | Taille |
-| `brand` | VARCHAR | Marque |
-| `image` | VARCHAR | URL de l'image |
-| `description` | TEXT | Description |
-| `created_by` | INTEGER | Référence `users_accounts.id` |
-| `created_at` | INTEGER | Timestamp |
+| Colonne | Usage |
+| --- | --- |
+| `id` | Identifiant de l'objet |
+| `type` | Type d'objet |
+| `size` | Taille |
+| `brand` | Marque |
+| `image` | URL de l'image ou data URI WebP |
+| `description` | Description |
+| `created_by` | Référence `users_accounts.id` |
+| `created_at` | Timestamp Unix de création |
 
 ### idea
 
-Boîte à idées des élèves (adresse IP, titre, contenu, auteur).
+Idées envoyées par les élèves. Le code insère sans nommer les colonnes (`insert into idea values (?,?,?,?)`), dans cet ordre :
 
-| Colonne | Type | Description |
+| Position | Valeur |
+| --- | --- |
+| 1 | IP du client |
+| 2 | Titre |
+| 3 | Contenu |
+| 4 | Auteur |
+
+La table n'a pas de colonne d'identifiant dans ce que lit le code.
+
+### forum_limit_posts et forum_limit_discussions
+
+Compteurs de messages et de discussions par utilisateur Flarum.
+
+| Colonne | Type | Usage |
 | --- | --- | --- |
-| `adresse_ip` | VARCHAR | IP du déposant |
-| `titre` | VARCHAR | Titre de l'idée |
-| `contenu` | TEXT | Description |
-| `auteur` | VARCHAR | Nom de l'auteur |
+| `userid` | texte | Identifiant de l'utilisateur Flarum |
+| `value` | entier | Nombre de messages ou de discussions publiés depuis la dernière remise à zéro |
 
-### forum_limit_posts
+Les deux tables sont vidées chaque jour par `POST /cron/cleancounter`. Voir [Tâche cron](/composants/cron).
 
-Compteur quotidien de messages par utilisateur Flarum.
+### forum_banned_users
 
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `userid` | VARCHAR (PK) | ID utilisateur Flarum |
-| `value` | INTEGER | Nombre de messages postés aujourd'hui |
+Utilisateurs du forum bannis. La table est lue par `/forum/login/flarum` et remplie par `BanUser`, une classe non enregistrée.
 
-### forum_limit_discussions
+| Colonne | Usage |
+| --- | --- |
+| `userid` | Identifiant de l'utilisateur Flarum |
+| `reason` | Motif affiché à l'utilisateur banni |
 
-Compteur quotidien de discussions par utilisateur Flarum.
+L'ordre d'insertion (`insert into forum_banned_users values (?,?)`) est `userid` puis `reason`.
 
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `userid` | VARCHAR (PK) | ID utilisateur Flarum |
-| `value` | INTEGER | Nombre de discussions créées aujourd'hui |
-
----
-
-## Tables SQLite (Dashboard)
-
-### metrics
-
-Historique long terme des métriques système (3 jours).
-
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `ts` | INTEGER | Timestamp |
-| `cpu` | REAL | Pourcentage CPU |
-| `ram` | REAL | Pourcentage RAM |
-| `disk` | REAL | Pourcentage disque principal |
-| `net_sent` | REAL | Débit montant en Ko/s |
-| `net_recv` | REAL | Débit descendant en Ko/s |
-| `sessions` | INTEGER | Nombre de sessions actives SLGPlus |
-
-### todos
-
-Tâches du dashboard.
-
-| Colonne | Type | Description |
-| --- | --- | --- |
-| `id` | INTEGER (PK) | Identifiant auto-incrémenté |
-| `text` | TEXT | Contenu de la tâche |
-| `done` | INTEGER | `0` ou `1` |
-| `created_at` | INTEGER | Timestamp |
-
----
-
-## Diagramme entité-relation
+## Relations
 
 ```mermaid
 erDiagram
-    users_accounts ||--o{ sessions : "possède"
+    users_accounts ||--o{ sessions : "ouvre"
     users_accounts ||--o{ connected_users : "historise"
     users_accounts ||--o{ lost_and_found : "crée"
-    users_accounts ||--o{ news_articles : "rédige"
 
     users_accounts {
-        int id PK
-        varchar username
-        varchar role
-        varchar pin_hash
+        int id
+        string username
+        string role
+        string pin_hash
     }
 
     sessions {
-        varchar token PK
-        int user_id FK
-        varchar ip_address
+        string token
+        int user_id
+        string ip_address
         int created_at
         int last_active
     }
 
     connected_users {
-        varchar session_token
-        int user_id FK
-        varchar ip_address
+        string session_token
+        int user_id
+        string ip_address
         int connected_at
         int disconnected_at
     }
 
-    news_articles {
-        int id PK
-        varchar article_uid UK
-        varchar author
-        varchar title
-        text content
-        varchar image_url
-        boolean approved
-        int created_at
-    }
-
     lost_and_found {
-        int id PK
-        varchar type
-        varchar size
-        varchar brand
-        varchar image
-        text description
-        int created_by FK
-        int created_at
-    }
-
-    idea {
-        varchar adresse_ip
-        varchar titre
-        text contenu
-        varchar auteur
-    }
-
-    forum_limit_posts {
-        varchar userid PK
-        int value
-    }
-
-    forum_limit_discussions {
-        varchar userid PK
-        int value
+        int id
+        int created_by
     }
 ```
 
----
+`news_articles.author` est un texte libre et ne référence pas `users_accounts`.
 
-## Points de vigilance
+## Pool de connexions
 
-<Accordion title="Aucun script de création du schéma">
-  Le dépôt ne fournit pas de fichier `.sql` pour créer les tables. En environnement de développement, il faut soit les créer manuellement, soit utiliser un outil comme Flask-Migrate.
-</Accordion>
+L'API ouvre un pool de `database.pool_size` connexions (64 dans le modèle). Chaque requête prend une connexion et la rend, même en cas d'erreur.
 
-<Accordion title="Compteurs de forum remis à zéro par cron">
-  Les tables `forum_limit_posts` et `forum_limit_discussions` sont vidées quotidiennement par `/cron/cleancounter`. Le groupe de restriction `9` est également retiré des utilisateurs concernés.
-</Accordion>
-
-<Accordion title="Table idea sans clé primaire">
-  La table `idea` n'a pas de colonne `id` auto-incrémentée dans le code actuel. Les insertions se font via `INSERT INTO idea VALUES (?,?,?,?)` dans l'ordre : IP, titre, contenu, auteur.
-</Accordion>
+Le dashboard de supervision lit aussi ces tables et gère ses propres données. Voir [Dashboard](/composants/dashboard).
