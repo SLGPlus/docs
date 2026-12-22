@@ -1,129 +1,61 @@
 ---
-title: "Rôles et sessions dans SLGPlus"
-sidebarTitle: "Rôles et Sessions"
-description: "Explorez le système de rôles (élèves, bvs, admin, profs), la gestion des PINs hashés, la création de sessions et la durée de vie (TTL) des tokens."
-icon: "user-shield"
+title: "Rôles et sessions : comment l'API identifie un utilisateur"
+sidebarTitle: "Rôles et sessions"
+description: "Rôles eleves, bvs, admin et profs de l'API SLGPlus, création des sessions, durée de vie de 24 heures, tables sessions et connected_users, PIN testeur."
+icon: "users"
 ---
 
-SLGPlus n'utilise pas de comptes nominatifs liés à une adresse email. L'accès est organisé autour de quatre rôles, chacun protégé par un PIN. Une session est un token éphémère qui expire automatiquement après un temps d'inactivité. Cette page vous explique comment cela fonctionne pour vous connecter, rester authentifié et comprendre les droits associés à chaque rôle.
+L'API SLGPlus identifie chaque utilisateur par un token de session, rattaché à un compte de la table `users_accounts`. Le rôle de ce compte décide des routes accessibles. Cette page explique les rôles, la création et la durée de vie des sessions.
 
-## Les quatre rôles
+## Rôles
 
-| Rôle | Utilisateur cible | Droits principaux |
+Un compte correspond à un rôle, avec un hash de PIN dans `pin_hash`. Les rôles utilisés par le code sont :
+
+| Rôle | Utilisation |
+| --- | --- |
+| `eleves` | Accès au site pour les élèves, envoi d'idées avec `POST /idea` |
+| `bvs` | Ajout et suppression d'objets perdus avec `POST /lostandfound` |
+| `admin` | Publication directe d'articles, gestion des articles, changement des PIN |
+| `profs` | Rôle proposé par défaut par `POST /login` (valeur `user` absente) |
+
+Un token valide d'un autre rôle reçoit `401` ou `403` sur les routes réservées. `POST /news` accepte n'importe quel token valide : un article d'un utilisateur non admin est enregistré en attente de validation.
+
+## Se connecter
+
+| Route | Compte utilisé | Corps |
 | --- | --- | --- |
-| `eleves` | Élèves du collège | Lecture des actualités, dépôt d'idées, accès au forum. |
-| `bvs` | Vie scolaire (BVS) | Gestion des objets perdus et des déclarations de perte. |
-| `admin` | Administrateur | Modération des articles, modification des PINs, accès aux données non publiques. |
-| `profs` | Professeurs | Rôle par défaut de l'endpoint `/login` si vous ne précisez rien. |
+| `POST /checkeleves` | `eleves` | `pin` |
+| `POST /login` | Celui du champ `user` (`profs` par défaut) | `pin`, `user` |
 
-Les PINs ne sont pas stockés en clair. Le hash est conservé dans `users_accounts.pin_hash`, et chaque tentative de connexion est validée avec `check_password_hash` fourni par Werkzeug.
+En cas de succès, l'API renvoie `{"message": "success", "token": "..."}`. Le token est un UUID sans tirets. Voir [Session](/reference/session) pour le détail.
 
-## Connexion et création de session
+### PIN testeur
 
-La création d'une session se déclenche par deux endpoints distincts :
+`POST /checkeleves` accepte aussi le PIN défini dans `security.testers_pin`. La réponse est alors `{"message": "redirect", "url": "..."}`, avec en plus un `token` de session `eleves` si le compte existe. Le frontend doit enregistrer ce token dans `localStorage`, sous la clé `eleves_token`, sinon `navbar.js` redirige vers l'accueil.
 
-- `/login` accepte un `user` (rôle) et un `pin`. Par défaut, si vous ne fournissez pas `user`, il tombe sur `profs`.
-- `/checkeleves` est dédié aux élèves. Il vérifie un PIN spécifique et autorise l'entrée des testeurs si le PIN correspond à `TESTERSPIN`.
+## Durée de vie d'une session
 
-<Steps>
-  <Step title="Saisie du PIN">
-    L'utilisateur entre son code sur `index.html`. Le frontend appelle l'API avec un corps JSON contenant le PIN, et ajoute automatiquement le champ `IP`.
-  </Step>
-  <Step title="Vérification du hash">
-    L'API relit `users_accounts.pin_hash` pour le rôle demandé et compare avec `check_password_hash`.
-  </Step>
-  <Step title="Émission du token">
-    Si le PIN est correct, un token UUID est généré via `uuid.uuid4().hex`, puis stocké dans `sessions` et `connected_users`.
-  </Step>
-  <Step title="Utilisation du token">
-    Le frontend conserve le token dans `localStorage` (clé `eleves_token`) et le renvoie à chaque requête protégée.
-  </Step>
-</Steps>
+Au moment de la connexion, l'API écrit une ligne dans :
 
-<Warning>
-  Le PIN testeur est défini dans `config.yml` sous la clé `security.testers_pin`. Les élèves qui utilisent ce code ne constitueront pas une session classique : ils sont redirigés vers une page de test cachée (`trfdyhbyxwzexvbhjbvcdrswqsrttyuiohvgfder.html`).
-</Warning>
+- `sessions`, avec le token, l'utilisateur, l'IP, la date de création et `last_active` ;
+- `connected_users`, qui garde l'historique des connexions et la date de déconnexion.
 
-## Durée de vie et invalidation des sessions
+A chaque requête authentifiée, `_session_valid` :
 
-`security.session_ttl` (en secondes) définit le temps maximum d'inactivité toléré. Par défaut dans le template, la valeur semble autour de 86400 secondes (24 heures), mais relisez votre `config.yml` pour la valeur exacte sur votre instance.
+1. cherche le token dans `sessions` ;
+2. supprime la session et refuse l'accès si `last_active` est plus vieux que `security.session_ttl` secondes (86400 dans le modèle, soit 24 heures) ;
+3. met `last_active` à jour seulement si la dernière mise à jour date d'au moins `SESSION_TOUCH_INTERVAL`, qui vaut `session_ttl / 10` borné entre 1 et 60 secondes.
 
-A chaque appel à `_session_valid(token)`, l'API vérifie que `last_active` n'est pas trop éloigné de `time.time()`. Si le délai est dépassé :
+Cette écriture espacée évite un commit en base à chaque rafraîchissement de page.
 
-```python
-now = int(time.time())
-if now - session["last_active"] > SESSION_TTL:
-    cur.execute("DELETE FROM sessions WHERE token=?", (token,))
-```
+## Se déconnecter
 
-La ligne est supprimée. Le token devient invalide et le frontend est redirigé vers la page d'accueil.
+`POST /logout` avec le token renseigne `disconnected_at` dans `connected_users` puis supprime la ligne de `sessions`. La route répond `disconnected`, même pour un token inconnu.
 
-### Déconnexion explicite
+## Vérifier un token
 
-La route `/logout` détruit le token de façon immédiate :
+`POST /checktoken` renvoie `{"message": "connected", "user": "<rôle>"}` si la session est valide, sinon `401` avec `{"message": "error"}`.
 
-```python
-def _destroy_session(token):
-    conn = db()
-    cur = conn.cursor()
-    now = int(time.time())
-    cur.execute("UPDATE connected_users SET disconnected_at=? WHERE session_token=?", (now, token))
-    cur.execute("DELETE FROM sessions WHERE token=?", (token,))
-    conn.commit()
-    conn.close()
-```
+## Adresse IP enregistrée
 
-À la fois `sessions` et `connected_users` sont mis à jour, ce qui permet de conserver un historique des connexions déjà terminées.
-
-## Vérification du token à chaque page
-
-Le fichier `navbar.js` est chargé sur toutes les pages du frontend. Il appelle `/checktoken` au chargement pour valider que la session est toujours active. Si le token est absent ou invalide, l'utilisateur est redirigé vers `/` (la page de connexion).
-
-```bash POST /checktoken
-# Corps JSON
-{ "token": "aabbccdd..." }
-```
-
-Réponses possibles :
-
-| Code | Corps | Signification |
-| --- | --- | --- |
-| 200 | `{"message":"connected","user":"eleves"}` | Session valide, rôle renvoyé. |
-| 401 | `{"message":"error"}` | Token absent ou expiré. |
-
-## Schéma simplifié du cycle de session
-
-```mermaid
-sequenceDiagram
-    participant U as Utilisateur
-    participant F as Frontend
-    participant A as API Python
-    participant DB as MariaDB
-
-    U->>F: Saisit le PIN
-    F->>A: POST /checkeleves {pin, IP}
-    A->>DB: SELECT pin_hash WHERE role='eleves'
-    DB-->>A: hash
-    A->>A: check_password_hash
-    A->>DB: INSERT sessions + connected_users
-    DB-->>A: OK
-    A-->>F: {token}
-    F->>F: localStorage.setItem('eleves_token', token)
-    F->>A: POST /checktoken {token}
-    A->>DB: SELECT sessions WHERE token=?
-    DB-->>A: last_active
-    A->>DB: UPDATE last_active = now
-    A-->>F: {message:"connected", user:"eleves"}
-```
-
-Ce diagramme montre la liaison complète : du PIN saisi à la vérification récurrente du token, avec mise à jour de l'horodatage d'activité.
-
-## Bonnes pratiques
-
-- Ne partagez jamais le PIN d'un rôle, même au sein de votre classe. Si vous soupçonnez une fuite, demandez à un administrateur de le faire changer via `/admin/setpin`.
-- Le frontend conserve le token dans `localStorage`. Videz cette valeur si vous utilisez un appareil partagé.
-- Les appels API depuis le frontend incluent automatiquement le champ `IP`. Ne le retirez pas, car c'est une donnée attendue par `_client_ip()`.
-
-<Info>
-  L'administrateur peut forcer la rotation d'un PIN sans couper les sessions actives, puisque la vérification se fait au moment de la connexion. Toutefois, pour bloquer immédiatement un utilisateur connecté en amont, il faut supprimer directement son token dans la table `sessions` ou attendre la fin du TTL.
-</Info>
+L'IP stockée avec la session vient du champ `IP` du corps JSON, que `api.js` ajoute à chaque requête, ou à défaut de la requête elle-même. Cette valeur est indicative et ne doit pas servir à prendre une décision de sécurité.

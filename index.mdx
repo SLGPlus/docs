@@ -1,61 +1,62 @@
 ---
-title: "Documentation SLGPlus"
+title: "Documentation technique de SLGPlus"
 sidebarTitle: "Accueil"
+description: "Documentation interne de SLGPlus, le portail du collège Saint-Louis de Gonzague : frontend, API Flask, serveur Go ÉcoleDirecte, forum Flarum et tâches planifiées."
 icon: "rocket"
 ---
 
-SLGPlus est le portail d'informations du collège Saint-Louis de Gonzague. Il rassemble les actualités de l'établissement, la gestion des objets perdus, la boîte à idées des élèves, les informations de cantine, les disponibilités du CDI et un forum de discussion. Le projet est développé par une équipe d'élèves et utilise une stack technique moderne alliant Python, Go, JavaScript et PHP. Ci dessous la documentation complète à des fins techniques et de Présentation.
+SLGPlus est le portail d'informations du collège Saint-Louis de Gonzague. Cette documentation décrit comment il est construit : le site (HTML, CSS et JavaScript), l'API Flask connectée à MariaDB, le serveur Go de connexion ÉcoleDirecte, la passerelle vers le forum Flarum et les tâches planifiées.
 
 <Danger>
-  AVERTISSEMENT: Les documents présents sur ce site ainsi que le code source de SLGPlus est destiné à être consulté par les techniciens & devs SLGPlus UNIQUEMENT.
+  Ces pages et le code source de SLGPlus sont destinés aux techniciens et développeurs SLGPlus uniquement.
 </Danger>
 
-<CardGroup cols={3}>
+<Columns cols={3}>
   <Card title="Démarrer" icon="play" href="/quickstart">
-    Pour faire fonctionner l'API de manière locale
+    Lancer l'API et le serveur Go en local.
   </Card>
 
   <Card title="Architecture" icon="server" href="/architecture">
-    L'architecture globale du site.
+    Les dépôts, les services et la façon dont ils communiquent.
   </Card>
 
-  <Card title="Documentation" icon="book" href="/composants/frontend">
-    Des renseignements complets sur tout SLGPlus !
+  <Card title="Composants" icon="book" href="/composants/frontend">
+    Le détail de chaque brique du projet.
   </Card>
 
   <Card title="Référence API" icon="code" href="/reference/introduction">
-    Consultez les endpoints, les paramètres et les réponses JSON.
+    Les routes, les paramètres et les réponses JSON.
   </Card>
 
-  <Card title="Guides" icon="compass" href="/guides/">
-    Divers guides a propos du projet;
+  <Card title="Guides" icon="compass" href="/guides/roles-et-sessions">
+    Rôles, sessions, modération IA et déploiement.
   </Card>
 
   <Card title="Sécurité" icon="shield" href="/guides/securite">
-    Mesures de sécurité misent en place.
+    Les protections en place et les points de vigilance.
   </Card>
-</CardGroup>
+</Columns>
 
 ## Stack technique
 
-Le projet repose sur plusieurs langages et technologies :
-
 <Tabs>
   <Tab title="Backend">
-    - **Python 3.10** avec Flask et Flask-RESTful pour l'API principale
-    - **Go** pour le microservice de connexion ÉcoleDirecte
-    - **Waitress** comme serveur WSGI (32 threads)
-    - **MariaDB** pour la base de données
+    - **Python** avec Flask et Flask-RESTful pour l'API principale (`api_source/app.py`)
+    - **Waitress** comme serveur de production, avec 32 threads
+    - **MariaDB** via un pool de connexions
+    - **Go** pour le serveur de connexion ÉcoleDirecte (`api_source/edlogin.go`)
+    - **Gemini** pour la modération des messages du forum
   </Tab>
   <Tab title="Frontend">
-    - **HTML, CSS et JavaScript** vanilla, sans framework
-    - **Bootstrap 5.3.8** et Bootstrap Icons
-    - **WebAssembly** pour l'exécution de Doom dans le navigateur (easter egg)
+    - **HTML, CSS et JavaScript** sans framework et sans étape de build
+    - **Bootstrap 5** et Bootstrap Icons
+    - **WebAssembly** pour Doom (page `doom.html`)
+    - Les fichiers servis sont dans le dossier `public/`
   </Tab>
   <Tab title="Forum">
-    - **PHP** avec Flarum 1.8
-    - **Composer** pour la gestion des extensions
+    - **Flarum**, accessible sur `forum.slgplus.site`
+    - Piloté par l'API Flask via l'API REST de Flarum
   </Tab>
 </Tabs>
 
-La procédure de démarrage rapide se trouve ici [Quickstart](/quickstart).
+Pour lancer le projet, suivez le [démarrage rapide](/quickstart).

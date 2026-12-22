@@ -1,75 +1,41 @@
 ---
-title: "Tâche cron : nettoyage quotidien des compteurs forum"
-description: "Le script cron.py appelle la route /cron/cleancounter de l'API pour réinitialiser les limites quotidiennes des utilisateurs du forum. Attention à la casse de la route et au protocole HTTP."
-sidebarTitle: "Cron"
+title: "Tâche quotidienne cron.py : remise à zéro des compteurs"
+sidebarTitle: "Tâche cron"
+description: "Script cron.py de SLGPlus : appel quotidien de POST /cron/cleancounter pour remettre à zéro les limites du forum, retrait du groupe 9 et vidage des tables de compteurs."
 icon: "clock"
 ---
 
-Le fichier `api_source/cron.py` est un script Python simple qui appelle la route de remise à zéro des compteurs du forum. Il doit être exécuté une fois par jour.
+Le script `api_source/cron.py` est la tâche quotidienne du backend : il appelle la route `POST /cron/cleancounter` de l'API pour remettre à zéro les limites du forum. Il doit être lancé une fois par jour par le planificateur de la machine qui héberge l'API.
 
-## Fonctionnement
+## Ce que fait le script
 
-Le script effectue une requête `POST` vers `http://localhost:5000/cron/cleancounter` avec un jeton d'authentification :
+1. Affiche l'en-tête de la tâche.
+2. Envoie un `POST` JSON à `http://localhost:5000/cron/cleancounter` avec le champ `token`.
+3. Affiche le corps et le code HTTP de la réponse.
 
-```python title="cron.py"
-import requests
+L'adresse et le port sont écrits en dur dans `cron.py` : ils doivent correspondre à `server.port` de la configuration.
 
-print("SLGPlus Tâches du jour")
-print("Nettoyage des compteurs quotidiens...")
+## Ce que fait la route
 
-url = 'http://localhost:5000/cron/cleancounter'
-payload = {'token': '<crontoken>'}
+`POST /cron/cleancounter` compare le `token` reçu à `security.crontoken` du fichier `config.yml`, avec une comparaison à temps constant. S'il est incorrect, la réponse est `401` avec `{"message": "Not authorized"}`. Sinon la route :
 
-response = requests.post(url, json=payload)
-print(response.text)
-print(response.status_code)
-print("Tâches exécutées avec succès !")
+1. lit tous les `userid` présents dans `forum_limit_discussions` et `forum_limit_posts` ;
+2. retire le groupe Flarum 9 (restriction) à chacun de ces utilisateurs ;
+3. vide les deux tables avec `TRUNCATE`.
+
+Elle répond `{"message": "success"}` avec le code 200.
+
+## Lancer le script à la main
+
+```bash
+cd api_source
+python cron.py
 ```
 
-<Warning>
-  Le jeton est codé en dur dans le fichier `cron.py`. Cette valeur doit être déplacée dans une variable d'environnement ou le fichier `config.yml`, puis renouvelée régulièrement.
-</Warning>
+L'API doit être démarrée. Voir [Forum Flarum](/composants/forum-flarum) pour les limites qui sont remises à zéro.
 
-Il est exécuté tout les minuits via le planificateur de tâches, côté serveur.
+## Autres scripts du dossier
 
-## Ce que fait la route côté API
-
-La classe `CleanCounters` dans `app.py` effectue les opérations suivantes :
-
-<Steps>
-  <Step title="Vérification du jeton">
-    Le jeton fourni est comparé à `CONFIG["security"]["crontoken"]`
-  </Step>
-  <Step title="Nettoyage des groupes">
-    Pour chaque utilisateur dans `forum_limit_posts` ou `forum_limit_discussions`, le groupe 9 est retiré
-  </Step>
-  <Step title="Vidage des tables">
-    `TRUNCATE TABLE forum_limit_discussions` et `TRUNCATE TABLE forum_limit_posts`
-  </Step>
-</Steps>
-
-```python title="CleanCounters"
-class CleanCounters(Resource):
-    def post(self):
-        args = request.json
-        if args["token"] != CONFIG["security"]["crontoken"]:
-            return {"message": "Not authorized"}, 401
-
-        conn = db()
-        cur = conn.cursor(dictionary=True)
-        cur.execute("""
-            SELECT userid FROM forum_limit_discussions
-            UNION
-            SELECT userid FROM forum_limit_posts
-        """)
-        rows = cur.fetchall()
-        for row in rows:
-            userid = row["userid"]
-            _remove_flarum_groups(userid, 9)
-
-        cur.execute("TRUNCATE TABLE forum_limit_discussions")
-        cur.execute("TRUNCATE TABLE forum_limit_posts")
-        conn.commit()
-        conn.close()
-        return {"message": "success"}, 200
-```
+| Script | Rôle |
+| --- | --- |
+| `compress_images.py` | Compresse les images déjà en base. Voir [API Python](/composants/api-python). |

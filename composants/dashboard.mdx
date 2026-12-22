@@ -11,6 +11,10 @@ Le fichier `dashboard.py` est une interface web de supervision et de contrôle d
   Le mot de passe par défaut est codé en dur dans `DASH_CONFIG["password"]` : `slgplusdash`. Cette valeur doit être modifiée immédiatement et déplacée dans un fichier de configuration externe non versionné.
 </Warning>
 
+<Note>
+  Cette page n'a pas été recontrôlée lors de la mise à jour de la documentation : le code du dashboard n'est pas dans les dépôts publics de l'organisation. À confirmer avec le code actuel.
+</Note>
+
 ## Architecture à deux niveaux
 
 Le dashboard utilise un **thread de fond** pour collecter les métriques système, et des **routes HTTP rapides** qui ne lisent que l'état mis en cache :

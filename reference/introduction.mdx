@@ -1,119 +1,74 @@
 ---
-title: "API SLGPlus : protocole, URL et convention d'échanges"
+title: "Référence de l'API SLGPlus : conventions et routes"
 sidebarTitle: "Introduction"
-description: "Base URL, format JSON et en-têtes requis pour appeler l'API SLGPlus. Découvrez la structure des requêtes, la gestion des sessions et les règles d'authentification."
-icon: "server"
+description: "Vue d'ensemble de l'API Flask de SLGPlus : adresse, conventions JSON et token dans le corps, liste de toutes les routes avec leur niveau d'accès, et route GET /."
+icon: "code"
 ---
 
-L'API SLGPlus est une interface REST en JSON. Toutes les requêtes transitent en HTTPS via un tunnel zrok vers le serveur principal. Le frontend injecte automatiquement le champ `IP` dans le corps JSON de chaque requête. L'API enregistre cette adresse avec la session active pour des raisons de traçabilité.
+L'API SLGPlus est une API REST en JSON, définie dans `api_source/app.py`. Elle est publiée sur `https://api-slgplus.shares.zrok.io` et écoute en local sur le port `server.port` (5000 dans le modèle de configuration).
 
-## Points d'entrée
+## Conventions
 
-| Environnement | URL de base |
-| --- | --- |
-| Production | `https://api-slgplus.shares.zrok.io/` |
-| Local (développement) | `http://localhost:5000/` |
+- Les corps de requête sont du JSON. Un corps absent ou invalide est traité comme un objet vide.
+- Le token de session se passe **dans le corps JSON**, champ `token`, et non dans un en-tête. Voir [Session](/reference/session).
+- Les réponses sont du JSON, sauf pour les routes qui renvoient une image.
+- Les requêtes depuis un navigateur doivent venir d'une origine autorisée par CORS. Voir [API Python](/composants/api-python).
+- Le corps d'une requête est limité à 16 Mo.
+- Via zrok, ajoutez l'en-tête `skip_zrok_interstitial` pour éviter la page intermédiaire.
 
-## En-têtes obligatoires
+## Routes
 
-Toutes les requêtes doivent inclure ces deux en-têtes :
+| Méthode | Route | Accès | Page |
+| --- | --- | --- | --- |
+| `GET` | `/` | Public | Cette page |
+| `POST` | `/login` | Public | [Session](/reference/session) |
+| `POST` | `/checkeleves` | Public | [Session](/reference/session) |
+| `POST` | `/checktoken` | Public | [Session](/reference/session) |
+| `POST` | `/logout` | Public | [Session](/reference/session) |
+| `GET` | `/news` | Public | [Actualités](/reference/actualites) |
+| `POST` | `/news` | Token valide | [Actualités](/reference/actualites) |
+| `POST` | `/checkarticle` | Public | [Actualités](/reference/actualites) |
+| `GET` | `/lostandfound` | Public | [Objets perdus et idées](/reference/objets-perdus-idees) |
+| `POST` | `/lostandfound` | Rôle `bvs` | [Objets perdus et idées](/reference/objets-perdus-idees) |
+| `POST` | `/idea` | Rôle `eleves` | [Objets perdus et idées](/reference/objets-perdus-idees) |
+| `POST` | `/admin/setpin` | Rôle `admin` | [Administration](/reference/administration) |
+| `POST` | `/admin/articles` | Rôle `admin` | [Administration](/reference/administration) |
+| `POST` | `/admin/waitnews` | Rôle `admin` | [Administration](/reference/administration) |
+| `POST` | `/forum/login/flarum` | Public | [Forum](/reference/forum) |
+| `POST` | `/forum/post` | Token Flarum | [Forum](/reference/forum) |
+| `POST` | `/forum/discussion` | Token Flarum | [Forum](/reference/forum) |
+| `POST` | `/cron/cleancounter` | Jeton de la tâche planifiée | [Tâche cron](/composants/cron) |
 
-```text
-Content-Type: application/json
-skip_zrok_interstitial: 1
+## GET /
+
+Renvoie l'état de l'API, sa version et l'état de maintenance. Le frontend l'appelle au chargement de la page de connexion.
+
+```bash
+curl https://api-slgplus.shares.zrok.io/ -H "skip_zrok_interstitial: SLGPlus"
 ```
 
-Le corps de chaque requête `POST` et `GET` est un objet JSON. Le frontend Firefox remplit un champ additionnel automatique. Si vous consommez l'API hors du site officiel, utilisez [site de documentation] pour comprendre la structure.
+<CodeGroup>
 
-L'en-tête `skip_zrok_interstitial` est vital. Sans lui, les clients rebondissent vers une page d'interstitielle qui bloque chaque appel.
-
-## CORS
-
-Le serveur autorise toutes les origines. Les en-têtes envoyés par défaut valident les requêtes depuis n'importe quel domaine.
-
-## Format des réponses
-
-Chaque réponse suivante est un objet JSON contenant au moins une clé. Exemple pour un succès :
-
-```json
+```json Normal
 {
-  "message": "success"
+  "message": "pong",
+  "version": "v2.0.2-SQL",
+  "status": { "maintenance": false }
 }
 ```
 
-## Codes d'erreur courants
+```json Maintenance
+{
+  "message": "pong",
+  "version": "v2.0.2-SQL",
+  "status": { "maintenance": true, "reason": "Raison affichée" }
+}
+```
 
-| Code | Signification | Cas d'usage |
-| --- | --- | --- |
-| `400` | Requête mal formée | Champ manquant ou type incorrect |
-| `401` | Non authentifié | Token absent, invalide ou PIN erroné |
-| `403` | Accès interdit | Rôle insuffisant ou limite atteinte |
-| `502` | Service externe indisponible | Le microservice Go ou Flarum ne répond pas |
-| `500` | Erreur interne | Exception Python non gérée |
+</CodeGroup>
 
-## Vue d'ensemble des routes
+Le champ `version` vient de `server.version` dans `config.yml`, ici avec la valeur du modèle.
 
-### Session et authentification
+## Erreurs
 
-| Méthode | Route | Accès | Description |
-| --- | --- | --- | --- |
-| `GET` | `/` | public | Ping général |
-| `POST` | `/login` | public | Connexion par rôle et PIN |
-| `POST` | `/checkeleves` | public | Connexion élèves avec gestion du PIN testeur |
-| `POST` | `/logout` | public | Destruction de la session |
-| `POST` | `/checktoken` | public | Validation d'un token |
-
-### Actualités
-
-| Méthode | Route | Accès | Description |
-| --- | --- | --- | --- |
-| `GET` | `/news` | public | Liste des articles approuvés |
-| `POST` | `/news` | token | Création ou suppression d'article |
-| `POST` | `/checkarticle` | public | État d'un article (approuvé, en attente, inexistant) |
-
-### Objets perdus et idées
-
-| Méthode | Route | Accès | Description |
-| --- | --- | --- | --- |
-| `GET` | `/lostandfound` | public | Liste des objets perdus |
-| `POST` | `/lostandfound` | rôle `bvs` | Ajout ou suppression d'un objet |
-| `POST` | `/idea` | rôle `eleves` | Déposer une idée dans la boîte à idées |
-
-### Administration
-
-| Méthode | Route | Accès | Description |
-| --- | --- | --- | --- |
-| `POST` | `/admin/setpin` | rôle `admin` | Modifier le PIN d'un rôle |
-| `POST` | `/admin/waitnews` | rôle `admin` | Articles en attente de modération |
-| `POST` | `/admin/articles` | rôle `admin` | Approuver, supprimer ou modifier un article |
-
-### Forum
-
-| Méthode | Route | Accès | Description |
-| --- | --- | --- | --- |
-| `POST` | `/forum/login/flarum` | public | Connexion automatique à Flarum |
-| `POST` | `/forum/post` | token Flarum | Publier un message (modération IA incluse) |
-| `POST` | `/forum/discussion` | token Flarum | Créer une discussion (modération IA incluse) |
-| `POST` | `/cron/cleancounter` | jeton cron | Remise à zéro des compteurs du forum |
-
-<CardGroup>
-  <Card title="Session et connexion" icon="key" href="/reference/session">
-    Jetons, rôles et cycle de vie d'une session
-  </Card>
-
-  <Card title="Actualités" icon="newspaper" href="/reference/actualites">
-    Consulter, rédiger et modérer les articles
-  </Card>
-
-  <Card title="Objets perdus et idées" icon="box-open" href="/reference/objets-perdus-idees">
-    Gestion BVS et boîte à idées élèves
-  </Card>
-
-  <Card title="Administration" icon="shield-halved" href="/reference/administration">
-    PIN, files d'attente et validation
-  </Card>
-
-  <Card title="Forum" icon="comments" href="/reference/forum">
-    Authentification Flarum, messages et limites
-  </Card>
-</CardGroup>
+Les erreurs renvoient un objet avec une clé `message`. Voir [Codes d'erreur](/reference/codes-erreur).

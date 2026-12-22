@@ -1,72 +1,73 @@
 ---
-title: "Sécurité et confidentialité dans SLGPlus"
+title: "Sécurité de SLGPlus : protections et points de vigilance"
 sidebarTitle: "Sécurité"
-icon: "lock"
+description: "Mesures de sécurité de SLGPlus : hash des PIN, limitation des essais, requêtes SQL paramétrées, CORS, protection de la modération et points de vigilance connus."
+icon: "shield"
 ---
 
-SLGPlus manipule des données d'élèves et des accès à des services tiers. Cette page expose les mécanismes déjà en place, les risques connus et les bonnes pratiques que vous devez appliquer pour maintenir la sécurité du système.
+Cette page liste les protections présentes dans le code de SLGPlus et les points sur lesquels il faut rester prudent. Elle se base sur `app.py`, `edlogin.go` et les scripts du frontend.
 
-## Authentification sans compte nominatif
+## Protections en place
 
-Au lieu d'un système de nom d'utilisateur et mot de passe personnels, SLGPlus repose sur des rôles partagés (élèves, bvs, admin, profs). Chaque rôle est protégé par un PIN stocké sous forme de hash dans `users_accounts.pin_hash`. Lors de la connexion, la méthode `check_password_hash` de Werkzeug compare le PIN saisi avec le hash.
+### Authentification
 
-```python
-check_password_hash(account["pin_hash"], pin)
-```
+- Les PIN sont stockés sous forme de hash (`generate_password_hash` de Werkzeug) et vérifiés avec `check_password_hash`.
+- Les tokens de session sont des UUID aléatoires, avec une expiration après `security.session_ttl` secondes d'inactivité. Voir [Rôles et sessions](/guides/roles-et-sessions).
+- Le PIN et les tokens sont comparés avec `hmac.compare_digest`, pour éviter les attaques par mesure du temps de réponse.
+- Les routes d'administration vérifient le rôle `admin` côté serveur. Le contrôle du rôle `bvs` et `eleves` est fait de la même façon sur leurs routes.
 
-Aucun mot de passe ou PIN n'est jamais stocké en clair. Seul le hash est conservé. L'administrateur peut changer un PIN via `/admin/setpin` sans connaître l'ancien.
+### Limitation des essais de PIN
 
-## Listes des secrets
+`POST /login` et `POST /checkeleves` comptent les échecs par clé (`login:<user>:<ip>` ou `eleves:<ip>`). Au bout de 8 échecs en 300 secondes, les requêtes suivantes reçoivent la même réponse qu'un mauvais PIN, `401` avec `wrong_pin`. Un succès remet le compteur à zéro. Le compteur est en mémoire : il est perdu au redémarrage de l'API.
 
-Voici la liste des secrets du site.
+### Base de données
 
-| Secret | Emplacement |
-| --- | --- |
-| Clés Gemini | `config.yml` → `apikeys.gemini_keys` |
-| Clé Flarum maître | `config.yml` → `apikeys.flarum_master` |
-| PIN testeur | `config.yml` → `security.testers_pin` |
-| PINS | `db` |
-| Mot de passe dashboard | `dashboard.py` → `DASH_CONFIG["password"]` |
-| Identifiants DB | `config.yml` et `dashboard.py` |
+- Toutes les valeurs sont passées en paramètres de requête (`?`), sans concaténation.
+- Les deux seuls noms de table injectés dans le SQL, `forum_limit_posts` et `forum_limit_discussions`, sont vérifiés contre une liste (`FORUM_COUNTER_TABLES`).
+- La connexion est toujours rendue au pool, même en cas d'erreur.
 
-## CORS et contrôle des origines
+### Réseau
 
-L'API Python active CORS de manière permissive dans `app.py` :
+- CORS limité à une liste d'origines, voir [API Python](/composants/api-python).
+- Taille maximale d'une requête : 16 Mo.
+- La classe `ProxyImage`, non enregistrée, refuse tout hôte hors `ecoledirecte.com`, tout schéma autre que HTTPS et toute redirection, pour éviter un accès au réseau interne.
+- Les journaux ne contiennent pas le corps des requêtes, pour ne pas laisser d'identifiants.
 
-```python
-CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=True)
-```
+### Forum
 
-<Info>
-  Cette configuration est pratique lors du développement car elle autorise n'importe quel site à appeler l'API. En production, il est recommandé de restreindre les origines autorisées à vos domaines connus.
-</Info>
+- Le texte à modérer est encadré de balises, et le prompt demande de bloquer les tentatives de contournement. Voir [Modération IA](/guides/moderation-ia).
+- La clé Gemini passe par un en-tête HTTP et non par l'URL.
+- Les limites de messages et de discussions s'appliquent aux non-admins.
+- Seul un token Flarum valide permet de poster, et l'identité est relue auprès de Flarum à chaque requête.
 
-Le middleware PHP du forum, lui, est plus restrictif. Le fichier `extend/CorsMiddleware.php` autorise explicitement trois origines :
+### ÉcoleDirecte
 
-```php
-protected array $allowedOrigins = [
-    'https://forum-slgplus.great-site.net',
-    'https://slgplus.shares.zrok.io',
-    'https://api-slgplus.shares.zrok.io',
-];
-```
+Le corps des requêtes est encodé avec `url.Values`, ce qui évite de corrompre les mots de passe qui contiennent `&`, `+` ou `=`. Le serveur Go n'accepte que l'origine `https://forum.slgplus.site`. Les mots de passe ÉcoleDirecte transitent par le serveur mais ne sont pas stockés par l'API.
 
-Les en-têtes autorisés incluent le `skip_zrok_interstitial` nécessaire pour contourner la page de confirmation zrok.
+## Points de vigilance
 
-## Les règles de base à appliquer
+<AccordionGroup>
+  <Accordion title="L'IP envoyée par le navigateur n'est pas fiable">
+    `api.js` ajoute un champ `IP` aux corps JSON et l'API l'enregistre dans les sessions et les idées. Un utilisateur peut y mettre n'importe quelle valeur. La limitation des essais de PIN utilise l'IP de la requête, pas ce champ.
+  </Accordion>
 
-- **Rotation des clés API** : changez vos clés Gemini et Flarum au moins une fois par trimestre, ou immédiatement si vous suspectez une fuite.
-- **Filtrage des origines CORS** : en production, remplacez `origins: "*"` par une liste explicite dans `app.py`.
-- **Accès au dashboard** : le dashboard écoute sur `0.0.0.0:9000` mais ne doit être accessible que depuis le réseau local du serveur. Ne l'ouvrez pas sur Internet sans reverse proxy et authentification renforcée.
-- **Mises à jour des dépendances** : Flarum, Flask et les extensions PHP reçoivent régulièrement des correctifs de sécurité. Planifiez une revue mensuelle via `composer update` et `pip list --outdated`.
+  <Accordion title="La modération laisse passer si Gemini est indisponible">
+    En cas d'erreur du service, le message est publié tel quel. Seules les limites de messages continuent de s'appliquer.
+  </Accordion>
 
-## Signaler une vulnérabilité
+  <Accordion title="Le mot de passe Flarum est dérivé">
+    Il se recalcule à partir de l'e-mail, du prénom, du sexe et de la classe. Qui connaît ces informations et le sel interne peut le reconstituer. Voir [Forum Flarum](/composants/forum-flarum).
+  </Accordion>
 
-Le fichier `SECURITY.md` indique la marche à suivre :
+  <Accordion title="Les identifiants des services sont dans config.yml">
+    Le modèle `config_template.yml` contient des champs `REDACTED` pour le mot de passe de la base, la clé maître Flarum et les clés Gemini. Le vrai `config.yml` ne doit jamais être versionné.
+  </Accordion>
 
-| Version | Supportée |
-| --- | --- |
-| 2.0.2 | Oui |
-| \< 2.0.2 | Non |
+  <Accordion title="Le message de la console n'est pas une protection">
+    `security.js` affiche un avertissement quand les outils de développement sont ouverts. Il ne bloque rien, les contrôles d'accès restent à faire côté API.
+  </Accordion>
+</AccordionGroup>
 
-Pour signaler une faille, contactez **FrenchPythonLover** (Développeur en chef) sur GitHub. N'ouvrez pas d'issue publique si la faille pourrait être exploitée.
+## Signaler une faille
+
+La marche à suivre est dans le fichier `SECURITY.md` du dépôt SLGPlus-Frontend.

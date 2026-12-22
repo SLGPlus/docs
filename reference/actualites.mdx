@@ -1,211 +1,132 @@
 ---
-title: "API actualités SLGPlus : consulter, rédiger et modérer"
+title: "Routes d'actualités : lire, publier et vérifier un article"
 sidebarTitle: "Actualités"
-description: "Endpoints de l'API SLGPlus pour lister les articles, en soumettre un nouveau ou en supprimer un. Gestion du statut approuve ou en attente."
+description: "Routes d'actualités de l'API SLGPlus : GET /news, création et suppression avec POST /news, et POST /checkarticle, avec paramètres, réponses et règles d'approbation."
 icon: "newspaper"
 ---
 
-Ce groupe de routes gère le flux de publication du portail. Tout le monde peut consulter les articles approuvés. Seuls les utilisateurs disposant d'un jeton peuvent en soumettre un. Les articles crees par le role `admin` sont approuvés automatiquement. Les autres passent en file d'attente jusqu'a validation manuelle.
+Ces routes gèrent les articles du site. La liste publique ne contient que les articles approuvés. Pour approuver, modifier ou supprimer un article, voir [Administration](/reference/administration).
 
-## GET `/news`
+## GET /news
 
-Renvoie l'ensemble des articles dont `approved` vaut `1`, tries du plus recent au plus ancien.
+Renvoie les articles approuvés, du plus récent au plus ancien. Cette route est publique. Le résultat est mis en cache 15 secondes, et le cache est vidé à chaque écriture sur les articles.
 
-<ParamField body="none" type="none">
-  Cette route ne recoit pas de corps. Le frontend peut toutefois envoyer une cle `IP`.
-</ParamField>
+```bash
+curl https://api-slgplus.shares.zrok.io/news -H "skip_zrok_interstitial: SLGPlus"
+```
 
-### Reponse 200
+<ResponseExample>
 
-La reponse est un objet dont les cles sont des numeros d'ordre (`1`, `2`, etc.), chaque valeur etant un article.
-
-<ResponseField name="message" type="object">
-  <Expandable title="Structure par article">
-    <ResponseField name="id" type="string">
-      Identifiant public genere (6 caracteres alphanumeriques)
-    </ResponseField>
-
-    <ResponseField name="by" type="string">
-      Auteur
-    </ResponseField>
-
-    <ResponseField name="title" type="string">
-      Titre
-    </ResponseField>
-
-    <ResponseField name="content" type="string">
-      Contenu
-    </ResponseField>
-
-    <ResponseField name="image" type="string">
-      URL de l'image
-    </ResponseField>
-  </Expandable>
-</ResponseField>
-
-```json
+```json Succès (200)
 {
   "message": {
     "1": {
-      "id": "aB3dEf",
-      "by": "M. Dupont",
-      "title": "Journée portes ouvertes",
-      "content": "Le samedi 15 mars de 9h a 17h.",
-      "image": "https://example.com/affiche.jpg"
+      "id": "aB3dE9",
+      "by": "Nom de l'auteur",
+      "title": "Titre de l'article",
+      "content": "Texte de l'article",
+      "image": "data:image/webp;base64,..."
     }
   }
 }
 ```
 
----
+</ResponseExample>
 
-## POST `/news`
+Les clés de `message` sont des numéros qui commencent à `"1"`, dans l'ordre de la liste. Le champ `id` est l'identifiant de l'article (`article_uid`).
 
-Cree un nouvel article ou supprime un article existant. Le corps doit contenir un jeton valide.
+## POST /news
 
-### Mode creation
+Crée un article, ou le supprime avec `mode` à `DEL`. Un token valide est obligatoire.
+
+### Créer un article
 
 <ParamField body="token" type="string" required>
-  Jeton de session valide
+  Token de session de n'importe quel rôle.
 </ParamField>
 
-<ParamField body="title" type="string" required>
-  Titre de l'article
+<ParamField body="title" type="string">
+  Titre de l'article. Vide par défaut.
 </ParamField>
 
-<ParamField body="content" type="string" required>
-  Texte complet
+<ParamField body="content" type="string">
+  Contenu de l'article. Vide par défaut.
+</ParamField>
+
+<ParamField body="by" default="Auteur inconnu" type="string">
+  Nom de l'auteur affiché.
 </ParamField>
 
 <ParamField body="image" type="string">
-  URL d'une image illustrative
+  Image en URL ou en data URI. Une data URI est compressée en WebP, voir [API Python](/composants/api-python).
 </ParamField>
 
-<ParamField body="by" type="string">
-  Nom d'auteur ("Auteur inconnu" par defaut)
+L'article est approuvé tout de suite si le rôle du token est `admin`. Sinon il est enregistré avec `approved = 0` et reste invisible tant qu'un admin ne l'a pas validé.
+
+<ResponseExample>
+
+```json Succès
+{ "message": "success", "id": "aB3dE9" }
+```
+
+```json Token invalide (401)
+{ "message": "unauthorized" }
+```
+
+</ResponseExample>
+
+L'identifiant est généré par l'API : 6 caractères tirés au hasard parmi les lettres minuscules, majuscules et chiffres, avec vérification qu'il n'existe pas déjà.
+
+### Supprimer un article
+
+<ParamField body="mode" type="string" required>
+  Valeur `DEL`.
 </ParamField>
-
-### Mode suppression (admin uniquement)
-
-<ParamField body="mode" type="string">
-  `"DEL"` pour supprimer
-</ParamField>
-
-<ParamField body="id" type="string">
-  Identifiant de l'article a supprimer
-</ParamField>
-
-### Reponses
-
-**200** Creation reussie
-
-```json
-{
-  "message": "success",
-  "id": "xYz9wQ"
-}
-```
-
-**200** Suppression effectuee (role `admin` uniquement)
-
-```json
-{
-  "message": "succes"
-}
-```
-
-**401** Jeton invalide ou absent
-
-```json
-{
-  "message": "unauthorized"
-}
-```
-
-**403** Tentative de suppression sans role `admin`
-
-```json
-{
-  "message": "unauthorized"
-}
-```
-
-<Note>
-  Le champ `approved` est positionne a `1` si l'auteur est `admin`, sinon `0`. Les articles en attente sont lisibles via `/admin/waitnews`.
-</Note>
-
----
-
-## POST `/checkarticle`
-
-Verifie le statut de publication d'un article a partir de son identifiant public.
 
 <ParamField body="id" type="string" required>
-  Identifiant de l'article (`article_uid`)
+  Identifiant `article_uid` de l'article.
 </ParamField>
 
-### Reponses
+<ParamField body="token" type="string" required>
+  Token du rôle `admin`.
+</ParamField>
 
-**200** Article trouve
+<ResponseExample>
 
-```json
-{
-  "message": "success",
-  "status": "approved"
-}
+```json Succès
+{ "message": "succes" }
 ```
 
-```json
-{
-  "message": "success",
-  "status": "unapproved"
-}
+```json Non admin ou token invalide (401)
+{ "message": "unauthorized" }
 ```
 
-**200** Article introuvable
+</ResponseExample>
 
-```json
-{
-  "message": "error",
-  "status": "notfound"
-}
+La valeur de succès s'écrit `succes`, sans accent final, pour cette route uniquement.
+
+## POST /checkarticle
+
+Indique si un article existe et s'il est approuvé. Cette route est publique.
+
+<ParamField body="id" type="string" required>
+  Identifiant `article_uid`.
+</ParamField>
+
+<ResponseExample>
+
+```json Approuvé
+{ "message": "success", "status": "approved" }
 ```
 
----
-
-## Exemples d'appels
-
-<CodeGroup>
-
-```bash title="Lister les articles"
-curl -X GET "https://api-slgplus.shares.zrok.io/news" \
-  -H "skip_zrok_interstitial: 1"
+```json En attente
+{ "message": "success", "status": "unapproved" }
 ```
 
-```bash title="Soumettre un article"
-curl -X POST "https://api-slgplus.shares.zrok.io/news" \
-  -H "Content-Type: application/json" \
-  -H "skip_zrok_interstitial: 1" \
-  -d '{
-    "token": "VOTRE_JETON",
-    "title": "Nouvelle regle de vie scolaire",
-    "content": "Les couloirs du 2e etage sont interdits aux recreations.",
-    "by": "Mme Martin",
-    "image": "",
-    "IP": "192.168.1.1"
-  }'
+```json Introuvable
+{ "message": "error", "status": "notfound" }
 ```
 
-```bash title="Supprimer un article (admin)"
-curl -X POST "https://api-slgplus.shares.zrok.io/news" \
-  -H "Content-Type: application/json" \
-  -H "skip_zrok_interstitial: 1" \
-  -d '{
-    "token": "VOTRE_JETON",
-    "mode": "DEL",
-    "id": "xYz9wQ",
-    "IP": "192.168.1.1"
-  }'
-```
+</ResponseExample>
 
-</CodeGroup>
+La réponse est un code 200 dans les trois cas.
