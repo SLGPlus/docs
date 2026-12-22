@@ -49,7 +49,7 @@ curl -X POST https://ed-api-slgplus.shares.zrok.io/login \
 ```
 
 ```json Identifiants refusés (401)
-{ "success": false, "code": 505, "message": "Message renvoyé par ÉcoleDirecte" }
+{ "success": false, "code": 0, "message": "Message renvoyé par ÉcoleDirecte" }
 ```
 
 ```json Champs manquants (400)
@@ -62,7 +62,7 @@ curl -X POST https://ed-api-slgplus.shares.zrok.io/login \
 
 </ResponseExample>
 
-Le champ `data` d'une connexion réussie est celui renvoyé par ÉcoleDirecte, sans modification. Le code `505` de l'exemple d'erreur est donné à titre d'illustration : l'API renvoie le code et le message d'ÉcoleDirecte tels quels.
+Le champ `data` d'une connexion réussie est celui renvoyé par ÉcoleDirecte, sans modification. En cas de refus, `code` et `message` sont ceux renvoyés par ÉcoleDirecte : le `0` de l'exemple est une valeur d'illustration.
 
 ## POST /login/2fa
 

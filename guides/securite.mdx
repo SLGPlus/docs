@@ -13,7 +13,7 @@ Cette page liste les protections présentes dans le code de SLGPlus et les point
 
 - Les PIN sont stockés sous forme de hash (`generate_password_hash` de Werkzeug) et vérifiés avec `check_password_hash`.
 - Les tokens de session sont des UUID aléatoires, avec une expiration après `security.session_ttl` secondes d'inactivité. Voir [Rôles et sessions](/guides/roles-et-sessions).
-- Les jetons et PIN sont comparés avec `hmac.compare_digest`, pour éviter les attaques par mesure du temps de réponse.
+- Le PIN testeur et le jeton de la tâche planifiée sont comparés avec `hmac.compare_digest`, pour éviter les attaques par mesure du temps de réponse.
 - Les routes d'administration vérifient le rôle `admin` côté serveur. Le contrôle du rôle `bvs` et `eleves` est fait de la même façon sur leurs routes.
 
 ### Limitation des essais de PIN

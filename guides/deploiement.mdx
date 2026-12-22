@@ -15,7 +15,7 @@ Le workflow `.github/workflows/main.yml` du dépôt SLGPlus-Frontend ne se décl
 - à la demande, avec `workflow_dispatch`.
 
 <Warning>
-  Le déclenchement est réglé en UTC et ne suit pas le changement d'heure : en hiver, il part à 2 h heure française. Le commentaire du fichier indique `0 2 * * *` pour l'hiver.
+  Le déclenchement est réglé en UTC et ne suit pas le changement d'heure : avec `0 1 * * *`, il part à 2 h heure française en hiver. Pour garder 3 h en hiver, le commentaire du fichier indique de passer à `0 2 * * *`.
 </Warning>
 
 <Steps>
