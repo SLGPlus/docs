@@ -3,6 +3,13 @@ title: "Architecture technique de SLGPlus"
 sidebarTitle: "Architecture"
 description: "Architecture de SLGPlus : dépôts GitHub, services Flask et Go, forum Flarum, tunnels zrok et flux de données pour la connexion, les actualités et le forum."
 icon: "server"
+verification:
+  status: "verified"
+  expiresAt: "2027-01-21T11:49:27.731Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T11:49:39.678Z"
 ---
 
 SLGPlus est composé d'un site statique, d'une API Flask, d'un petit serveur Go pour ÉcoleDirecte et d'un forum Flarum. Ces services communiquent en HTTP, et l'API comme le serveur Go sont exposés à Internet par des tunnels zrok.
@@ -25,10 +32,11 @@ graph LR
 | --- | --- |
 | [SLGPlus-Frontend](https://github.com/SLGPlus/SLGPlus-Frontend) | Le site : pages HTML, scripts, styles et ressources dans `public/` |
 | [SLGPlus-Backend](https://github.com/SLGPlus/SLGPlus-Backend) | `api_source/` (API Flask, serveur Go, script cron, outil de compression d'images) et `api_config/` (modèle de configuration) |
+| SLGPlus-ServerDashboard | dahsboard pour le server |
 | [docs](https://github.com/SLGPlus/docs) | Cette documentation |
-| [SLGPlus](https://github.com/SLGPlus/SLGPlus) | Page de présentation de l'organisation |
+| [SLGPlus](https://github.com/SLGPlus/SLGPlus) | Readme github |
 
-L'installation Flarum et le dashboard de supervision ne sont pas dans ces dépôts.
+L'installation Flarum n'est pas dans ces dépôts.
 
 ## Services
 

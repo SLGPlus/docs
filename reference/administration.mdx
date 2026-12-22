@@ -3,6 +3,13 @@ title: "Routes d'administration : PIN et validation des articles"
 sidebarTitle: "Administration"
 description: "Routes d'administration de l'API SLGPlus : changer un PIN avec /admin/setpin, lister les articles en attente avec /admin/waitnews, approuver, supprimer ou modifier avec /admin/articles."
 icon: "user-shield"
+verification:
+  status: "verified"
+  expiresAt: "2027-01-21T12:58:26.704Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:58:27.110Z"
 ---
 
 Ces routes sont réservées au rôle `admin`. Un token invalide reçoit `401`, et un token d'un autre rôle reçoit `401` ou `403` selon la route.

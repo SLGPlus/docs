@@ -3,6 +3,13 @@ title: "Modération IA du forum avec Gemini"
 sidebarTitle: "Modération IA"
 description: "Modération IA du forum SLGPlus avec Gemini : routes concernées, messages bloqués ou corrigés, format de réponse STATUT, RAISON, MESSAGE et cas où le message passe."
 icon: "robot"
+verification:
+  status: "verified"
+  expiresAt: "2027-03-22T12:33:14.701Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:33:15.641Z"
 ---
 
 Les titres et les messages du forum passent par la fonction `_moderate_and_correct` de `app.py` avant d'être envoyés à Flarum. Elle interroge le modèle Gemini, qui bloque le message ou le renvoie corrigé.
@@ -24,7 +31,7 @@ L'appel part vers `gemini-3.1-flash-lite` avec la méthode `generateContent`, av
 
 Le prompt demande de bloquer un message qui contient réellement :
 
-- des insultes ciblées, du harcèlement ou des menaces ;
+- des insultes, du harcèlement ou des menaces ;
 - un ton agressif ou hostile envers quelqu'un ;
 - du contenu sexuel, violent ou choquant ;
 - du spam ou de la publicité ;

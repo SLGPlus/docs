@@ -1,13 +1,20 @@
 ---
-title: "Déployer SLGPlus : workflow FTP, API et tunnels zrok"
+title: "Déployer SLGPlus : workflow, API et tunnels zrok"
 sidebarTitle: "Déploiement"
-description: "Déploiement de SLGPlus : workflow GitHub Actions nocturne qui fusionne Dev dans main et envoie par FTP, lancement de l'API et du serveur Go, tunnels zrok, maintenance."
+description: "Déploiement de SLGPlus : workflow GitHub Actions nocturne qui fusionne Dev dans main et récupérer par Cloudflare, lancement de l'API et du serveur Go, tunnels zrok, maintenance."
 icon: "cloud-arrow-up"
+verification:
+  status: "verified"
+  expiresAt: "2027-03-22T12:42:05.151Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:42:07.505Z"
 ---
 
 Cette page décrit comment le frontend arrive en ligne et comment les services du backend sont exposés. Le frontend est déployé chaque nuit par GitHub Actions, alors que le backend est lancé à la main sur le serveur de SLGPlus.
 
-## Frontend : fusion de Dev et envoi par FTP
+## Frontend : fusion de Dev
 
 Le workflow `.github/workflows/main.yml` du dépôt SLGPlus-Frontend ne se déclenche plus à chaque push. Il part :
 
@@ -25,45 +32,19 @@ Le workflow `.github/workflows/main.yml` du dépôt SLGPlus-Frontend ne se décl
   <Step title="Fusionner Dev dans main">
     Le job fusionne `origin/Dev` dans `main` avec `-X theirs` : en cas de conflit, `Dev` l'emporte. Le fichier du workflow est ensuite remis dans l'état de `main`. S'il y a quelque chose à fusionner, un commit `Merge Dev into main (auto)` est créé puis poussé sur `main`.
   </Step>
-  <Step title="Envoyer par FTP">
-    L'action `SamKirkland/FTP-Deploy-Action@v4.4.0` synchronise le dépôt vers le dossier `/htdocs/` du serveur FTP. Les identifiants viennent des secrets GitHub `FTP_SERVER`, `FTP_USERNAME` et `FTP_PASSWORD`.
-  </Step>
 </Steps>
 
-Sont exclus de l'envoi : `README.md`, `backupof_the_site/**`, `.github/**` et `.git/**`.
+Sont exclus de l'envoi : `README.md`,   `wrangler.jsonc`, `backupof_the_site/**`, `.github/**` et `.git/**`.
 
 Pour déployer sans attendre la nuit, lancez le workflow manuellement depuis l'onglet Actions de GitHub.
 
-<Note>
-  Le dépôt contient aussi un fichier `wrangler.jsonc` (projet `slgplus-dev`, dossier d'assets `./public`) pour Cloudflare. Aucun workflow du dépôt ne le déploie : la méthode utilisée est à documenter ici.
-</Note>
-
 ## Backend : API et serveur Go
 
-Le dépôt SLGPlus-Backend ne contient pas de workflow de déploiement. Les deux services sont lancés sur le serveur :
-
-```bash
-cd api_source
-python app.py
-```
-
-```bash
-cd api_source
-go run edlogin.go
-```
-
-Ils sont rendus accessibles depuis Internet par des tunnels zrok :
-
-| Service | Port local | Adresse publique |
-| --- | --- | --- |
-| API Flask | `server.port` (5000) | `api-slgplus.shares.zrok.io` |
-| Serveur Go ÉcoleDirecte | 8080 | `ed-api-slgplus.shares.zrok.io` |
-
-Les navigateurs doivent envoyer l'en-tête `skip_zrok_interstitial` pour éviter la page intermédiaire de zrok. Le frontend l'ajoute lui-même dans `api.js`, et le serveur Go l'autorise dans ses en-têtes CORS.
+Le dépôt SLGPlus-Backend ne contient pas de workflow de déploiement. Les deux services doivent être mis à jour manuellement.
 
 ## Tâche quotidienne
 
-`cron.py` doit être exécuté une fois par jour. Voir [Tâche cron](/composants/cron).
+`cron.py` est exécuté avec les taches windows.
 
 ## Mode maintenance
 

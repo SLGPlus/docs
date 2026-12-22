@@ -3,7 +3,16 @@ title: "Serveur Go ÉcoleDirecte : connexion et double authentification"
 sidebarTitle: "Serveur Go"
 description: "Serveur Go de connexion ÉcoleDirecte : routes /login, /login/2fa et /health, déroulé de la double authentification, CORS, délais et limites connues."
 icon: "golang"
+verification:
+  status: "verified"
+  expiresAt: "2027-01-21T12:25:12.562Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:25:13.042Z"
 ---
+
+Un grand merci à l'équipe d'[EcoleDirectePlus](https://ecole-directe.plus/) pour l'analyse approfondie du protocole ÉcoleDirecte, qui a permis la réalisation de ce service.
 
 Le serveur Go `api_source/edlogin.go` gère la connexion à ÉcoleDirecte, y compris la double authentification, et renvoie le résultat en JSON. Il écoute sur `localhost:8080`, et chaque requête utilise son propre client HTTP, sans état partagé entre utilisateurs.
 
@@ -34,6 +43,9 @@ Voir [ÉcoleDirecte](/reference/ecoledirecte) pour les corps de requête et de r
   <Step title="Validation">
     `/login/2fa` envoie le choix de l'utilisateur, récupère `cn` et `cv`, rafraîchit le `gtk` puis refait la connexion avec ces valeurs.
   </Step>
+  <Step title="Déconnexion">
+    Une fois que le token est validé on envoie un logout à écoledirecte pour éviter que la session reste ouverte
+  </Step>
 </Steps>
 
 La version de l'API ÉcoleDirecte appelée est la constante `ApiVersion` de `edlogin.go`, actuellement `4.69.1`, et l'adresse de base est `https://api.ecoledirecte.com/v3`.
@@ -50,12 +62,6 @@ Seule l'origine `https://forum.slgplus.site` est autorisée, avec les cookies. L
 | Écriture de la réponse | 30 s |
 | Connexion inactive | 60 s |
 | Appel vers ÉcoleDirecte | 15 s |
-
-## Limites connues
-
-<Note>
-  Le serveur ne contient pas de route de déconnexion ÉcoleDirecte. Après une connexion, la session reste ouverte côté ÉcoleDirecte.
-</Note>
 
 ## Lancer le serveur
 

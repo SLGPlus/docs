@@ -3,6 +3,13 @@ title: "Forum Flarum : comptes, groupes et limites via l'API"
 sidebarTitle: "Forum Flarum"
 description: "Passerelle SLGPlus vers Flarum : création automatique des comptes par classe, groupes Flarum, limites de messages et discussions, et lien avec la modération IA."
 icon: "comments"
+verification:
+  status: "verified"
+  expiresAt: "2027-01-21T12:28:24.002Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:28:24.554Z"
 ---
 
 Le forum des élèves tourne sur Flarum. L'API Flask sert de passerelle : elle crée les comptes, applique des limites de messages, passe les textes par la modération IA, puis publie par l'API REST de Flarum.
@@ -13,7 +20,7 @@ Le forum des élèves tourne sur Flarum. L'API Flask sert de passerelle : elle c
 
 ## Accès à Flarum depuis l'API
 
-L'API appelle Flarum en local, à l'adresse `http://localhost/flarum-forum/api`, écrite en dur dans `app.py`. Les actions d'administration utilisent la clé `apikeys.flarum_master` avec l'identifiant utilisateur 1.
+L'API appelle Flarum en local, à l'adresse `http://localhost/flarum-forum/api`, écrite en dur dans `app.py`. Les actions d'administration utilisent la clé `apikeys.flarum_master` avec l'identifiant utilisateur 1 (admin).
 
 ## Création automatique des comptes
 
@@ -26,7 +33,7 @@ L'API appelle Flarum en local, à l'adresse `http://localhost/flarum-forum/api`,
 | 4e | 7 |
 | 3e | 8 |
 
-Le mot de passe n'est pas stocké par l'API : il est recalculé à chaque connexion avec `_derive_flarum_password`. C'est un hash SHA-256, tronqué à 32 caractères, de l'e-mail, du prénom, du sexe et de la classe en minuscules, auxquels s'ajoute un sel interne.
+Le mot de passe n'est pas stocké par l'API : il est recalculé à chaque connexion avec `_derive_flarum_password`. C'est un hash SHA-256, tronqué à 32 caractères, de l'e-mail, du prénom, du sexe et de la classe en minuscules, auxquels s'ajoute le salt.
 
 ## Groupes Flarum utilisés
 

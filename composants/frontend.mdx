@@ -3,6 +3,13 @@ title: "Frontend SLGPlus : pages, scripts et authentification"
 sidebarTitle: "Frontend"
 description: "Frontend de SLGPlus : dossier public, pages HTML, scripts communs (api.js, navbar.js), vérification du token côté client et adresse de l'API à modifier."
 icon: "window"
+verification:
+  status: "verified"
+  expiresAt: "2027-01-21T12:19:38.086Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:19:38.907Z"
 ---
 
 Le frontend de SLGPlus est un site sans framework ni étape de build. Tout ce qui est servi se trouve dans le dossier `public/` du dépôt [SLGPlus-Frontend](https://github.com/SLGPlus/SLGPlus-Frontend), et il appelle l'API par des requêtes `fetch`.
@@ -13,7 +20,7 @@ Le frontend de SLGPlus est un site sans framework ni étape de build. Tout ce qu
 - Bootstrap 5 et Bootstrap Icons
 - Un service worker (`public/sw.js`)
 - WebAssembly pour la page `doom.html`
-- Un fichier `wrangler.jsonc` qui nomme le projet `slgplus-dev` et déclare `./public` comme dossier d'assets
+- Un fichier `wrangler.jsonc` qui nomme le projet `slgplus` et déclare `./public` comme dossier d'assets pour 
 
 ## Arborescence
 
@@ -46,7 +53,7 @@ SLGPlus-Frontend/
 Le dossier contient aussi une page réservée aux testeurs, atteinte avec un PIN dédié.
 
 <Warning>
-  Le README du dépôt décrit encore une arborescence à plat, avec `php_scripts/` et `cantine.html`, qui ne correspond plus au contenu actuel du dépôt. Il contient aussi des marqueurs de conflit Git non résolus.
+  Le README du dépôt décrit encore une arborescence à plat, avec `php_scripts/` et `cantine.html`, qui ne correspond plus au contenu actuel du dépôt. Il contient aussi des marqueurs de conflit Git non résolus. N'en tenez pas compte
 </Warning>
 
 ## Pages principales
@@ -90,9 +97,15 @@ Le thème est conservé sous la clé `slgplus_theme`. Sans choix enregistré, c'
 
 ## Adresse de l'API
 
+L'URL de l'API est écrite en dur dans les pages : `https://api-slgplus.shares.zrok.io/` (tunnel zrok). 
+
 L'adresse de l'API est écrite en dur dans `public/scripts/common/api.js` et `public/scripts/common/navbar.js`. Pour pointer vers une autre API, modifiez-la dans ces deux fichiers ainsi que dans les pages qui appellent `fetch` directement.
 
 ## Navigation
+
+<Card title="A propos des analytics" type="danger">
+  La situation a propos des analytics est confuse. Posthog est bien pour les events, mais pas pour les heatmaps, ce qu'on a implémenté avec clarity.<br />Nous sommes en train de trouver une solution durable d'analytics gratuite.<br />Pour l'instant, microsoft clarity est priorisé mais pas operationnel. Posthog n’est plus intégré.
+</Card>
 
 La barre de navigation contient Articles, Accueil, Objets Perdus, Ressources éducatives, Forum (lien vers `https://forum.slgplus.site`) et À propos.
 

@@ -3,6 +3,13 @@ title: "Démarrer l'API SLGPlus en local"
 sidebarTitle: "Démarrage rapide"
 description: "Lancer l'API Flask et le serveur Go EcoleDirecte de SLGPlus en local : modules Python, fichier config.yml, commandes de démarrage et tests de réponse avec curl."
 icon: "play"
+verification:
+  status: "verified"
+  expiresAt: "2027-01-21T11:49:44.556Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T11:49:46.365Z"
 ---
 
 Cette page explique comment lancer l'API Flask et le serveur Go de connexion ÉcoleDirecte sur votre machine. Le code se trouve dans le dépôt [SLGPlus-Backend](https://github.com/SLGPlus/SLGPlus-Backend), dossier `api_source/`.
@@ -15,7 +22,7 @@ Cette page explique comment lancer l'API Flask et le serveur Go de connexion Éc
 - Une instance Flarum joignable sur `http://localhost/flarum-forum/api` si vous testez le forum (adresse écrite en dur dans `app.py`)
 
 <Steps>
-  <Step title="Récupérer le code">
+  <Step title="Récupérer le code avec une clé ssh car le repo est privé">
     ```bash
     git clone https://github.com/SLGPlus/SLGPlus-Backend.git
     cd SLGPlus-Backend
@@ -25,7 +32,7 @@ Cette page explique comment lancer l'API Flask et le serveur Go de connexion Éc
     `app.py` importe Flask, Flask-RESTful, Flask-CORS, MariaDB, Requests, OpenPyXL, PyYAML, Pillow, pytz, Waitress et Werkzeug.
 
     ```bash
-    pip install flask flask-restful flask-cors mariadb requests openpyxl pyyaml pillow pytz waitress werkzeug
+    pip install flask flask-restful flask-cors mariadb requests openpyxl pyyaml pillow pytz waitress
     ```
   </Step>
   <Step title="Créer le fichier de configuration">

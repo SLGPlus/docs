@@ -3,6 +3,13 @@ title: "API Flask : fonctionnement interne de app.py"
 sidebarTitle: "API Python"
 description: "Fonctionnement interne de l'API Flask de SLGPlus : démarrage, CORS, cache public de 15 secondes, compression d'images en WebP et classes non enregistrées."
 icon: "python"
+verification:
+  status: "verified"
+  expiresAt: "2027-01-21T12:22:00.563Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:22:01.019Z"
 ---
 
 L'API principale de SLGPlus est un seul fichier Python, `api_source/app.py`, basé sur Flask et Flask-RESTful et servi par Waitress. Cette page décrit son fonctionnement interne. Les routes sont détaillées dans la [référence API](/reference/introduction).
@@ -22,8 +29,7 @@ La taille maximale d'une requête est de 16 Mo, car les images arrivent en base6
 
 Les origines autorisées, avec les cookies, sont :
 
-- `https://slgplus.site`, `https://dev.slgplus.site`, `https://forum.slgplus.site`
-- `https://bvs.slgplus.site`, `https://admin.slgplus.site`, `https://profs.slgplus.site`
+- `https://slgplus.site`, `https://dev.slgplus.site`, `https://forum.slgplus.site https://bvs.slgplus.site`, `https://admin.slgplus.site`, `https://profs.slgplus.site`
 - les adresses `*.app.github.dev` et `*.github.dev` (Codespaces)
 
 ## Utilitaires

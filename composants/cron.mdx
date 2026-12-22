@@ -3,6 +3,13 @@ title: "Tâche quotidienne cron.py : remise à zéro des compteurs"
 sidebarTitle: "Tâche cron"
 description: "Script cron.py de SLGPlus : appel quotidien de POST /cron/cleancounter pour remettre à zéro les limites du forum, retrait du groupe 9 et vidage des tables de compteurs."
 icon: "clock"
+verification:
+  status: "verified"
+  expiresAt: "2027-03-22T12:29:36.348Z"
+  by:
+    type: "user"
+    id: "6ad21e5c578eaaeb0940faa0"
+  at: "2026-12-22T12:29:38.208Z"
 ---
 
 Le script `api_source/cron.py` est la tâche quotidienne du backend : il appelle la route `POST /cron/cleancounter` de l'API pour remettre à zéro les limites du forum. Il doit être lancé une fois par jour par le planificateur de la machine qui héberge l'API.
